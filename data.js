@@ -53,3 +53,76 @@ const REGIONS = [
   { id:'visual', name:'Primary visual cortex', group:'Cortical areas', lobe:'occipital', wiki:'Visual_cortex', ba:'BA17',
     fn:'First cortical stage of vision: edges, orientation and motion.',
     facts:['Also called V1 or striate cortex.','Neurons here are tuned to lines at particular angles (Hubel & Wiesel).'], disorders:['Cortical blindness','Blindsight'] },
+
+  { id:'hippocampus', name:'Hippocampus', group:'Deep structures', color:'#4fd1c5', wiki:'Hippocampus',
+    fn:'Forms new long-term memories and maps space.',
+    facts:['Named after its seahorse shape.','Patient H.M. lost the ability to form new memories after its removal.','One of few sites where new neurons may form in adults; still debated.'], disorders:['Alzheimer\u2019s disease','Amnesia','Epilepsy'] },
+  { id:'amygdala', name:'Amygdala', group:'Deep structures', color:'#ff7a8a', wiki:'Amygdala',
+    fn:'Detects threats, drives fear responses and tags memories with emotion.',
+    facts:['Almond-shaped, one in each temporal lobe.','Can react before you are consciously aware of a threat.'], disorders:['Anxiety disorders','PTSD','Urbach\u2013Wiethe disease'] },
+  { id:'thalamus', name:'Thalamus', group:'Deep structures', color:'#f0a04b', wiki:'Thalamus',
+    fn:'Relay hub routing sensory signals to the cortex; regulates alertness.',
+    facts:['Every sense except smell passes through it first.'], disorders:['Thalamic pain syndrome','Fatal familial insomnia'] },
+  { id:'hypothalamus', name:'Hypothalamus', group:'Deep structures', color:'#ffd36e', wiki:'Hypothalamus',
+    fn:'Controls hunger, thirst, temperature, sleep cycles and hormones.',
+    facts:['About the size of an almond.','Controls the pituitary gland.'], disorders:['Hypothalamic obesity','Diabetes insipidus'] },
+  { id:'basal-ganglia', name:'Basal ganglia', group:'Deep structures', color:'#8fb3ff', wiki:'Basal_ganglia',
+    fn:'Selects and starts actions, forms habits and processes reward.',
+    facts:['Includes the caudate, putamen and globus pallidus.','Dopamine from the substantia nigra tunes it.'], disorders:['Parkinson\u2019s disease','Huntington\u2019s disease','OCD'] },
+  { id:'corpus-callosum', name:'Corpus callosum', group:'Deep structures', color:'#e9e4f5', wiki:'Corpus_callosum',
+    fn:'The main bridge between the two hemispheres.',
+    facts:['About 200 million axons.','Cutting it ("split brain") lets each hemisphere act separately.'], disorders:['Agenesis of the corpus callosum','Multiple sclerosis'] },
+];
+
+// Activity sequences: [regionId, start s, end s]; total 5 s.
+const TASKS = {
+  'Seeing':       { note:'Retina → thalamus → V1 → "what" (temporal) and "where" (parietal) streams.', seq:[['thalamus',0,.9],['visual',.2,1.8],['occipital',.5,2.4],['temporal',1.3,3.3],['angular',1.3,3.2],['parietal',1.5,3.4],['prefrontal',2.8,4.8]] },
+  'Hearing':      { note:'Ear → brainstem → thalamus → auditory cortex → Wernicke\u2019s area for meaning.', seq:[['brainstem',0,.8],['thalamus',.2,1.1],['auditory',.5,2.2],['temporal',.9,3],['wernicke',1.4,3.4],['prefrontal',2.8,4.8]] },
+  'Speaking':     { note:'Meaning → Broca\u2019s area plans the words → motor cortex moves lips and tongue.', seq:[['prefrontal',0,1.5],['wernicke',.5,2],['broca',1.2,3.2],['basal-ganglia',1.8,3.6],['motor',2.2,4.3],['cerebellum',2.6,4.6]] },
+  'Moving hand':  { note:'Intention → basal ganglia select the action → motor cortex → cerebellum fine-tunes.', seq:[['prefrontal',0,1.3],['basal-ganglia',.6,2.4],['thalamus',1,2.8],['motor',1.4,3.7],['brainstem',2.1,3.9],['cerebellum',2.2,4.3],['somato',3,4.9]] },
+  'Remembering':  { note:'Prefrontal cue → hippocampus reinstates the pattern → cortex replays the details.', seq:[['prefrontal',0,2],['hippocampus',.6,3.4],['temporal',1.2,3.6],['parietal',2,4.2],['occipital',2.4,4.4],['prefrontal',3.6,5]] },
+  'Feeling fear': { note:'Fast route thalamus → amygdala, then hypothalamus and brainstem trigger the body\u2019s alarm.', seq:[['thalamus',0,.8],['amygdala',.25,2.6],['hypothalamus',1,3.4],['brainstem',1.4,3.8],['hippocampus',1.6,3.6],['prefrontal',2.6,4.9]] },
+};
+
+const FACTS = [
+  ['~86 billion','neurons in the adult human brain (Azevedo et al., 2009).'],
+  ['~2%','of body weight, yet about 20% of the body\u2019s resting energy use.'],
+  ['~1.3–1.4 kg','typical adult brain weight.'],
+  ['~80%','of the brain\u2019s neurons sit in the cerebellum.'],
+  ['up to ~120 m/s','fastest nerve signals, in large myelinated axons.'],
+  ['~1,000+','synapses on a typical cortical neuron; many have several thousand.'],
+  ['2–4 mm','thickness of the cerebral cortex.'],
+  ['0','pain receptors in brain tissue itself, which is why awake brain surgery is possible.'],
+  ['~150 ml','of cerebrospinal fluid cushions the brain and spinal cord.'],
+  ['~20 nm','width of a chemical synaptic cleft.'],
+];
+
+const GLOSSARY = [
+  ['Neuron','Neuron','A nerve cell that sends electrical and chemical signals.'],
+  ['Glia','Glia','Support cells that insulate, feed and protect neurons.'],
+  ['Synapse','Synapse','The junction where one neuron passes a signal to another.'],
+  ['Action potential','Action_potential','A brief all-or-none voltage spike that travels down an axon.'],
+  ['Axon','Axon','The long output fibre of a neuron.'],
+  ['Dendrite','Dendrite','Branches that receive inputs from other neurons.'],
+  ['Myelin','Myelin','A fatty sheath around axons that speeds up conduction.'],
+  ['Neurotransmitter','Neurotransmitter','A chemical messenger released at synapses.'],
+  ['Dopamine','Dopamine','A neurotransmitter for movement, motivation and reward learning.'],
+  ['Serotonin','Serotonin','A neurotransmitter involved in mood, sleep and appetite.'],
+  ['Glutamate','Glutamate_(neurotransmitter)','The brain\u2019s main excitatory neurotransmitter.'],
+  ['GABA','Gamma-Aminobutyric_acid','The brain\u2019s main inhibitory neurotransmitter.'],
+  ['Neuroplasticity','Neuroplasticity','The brain\u2019s ability to change its wiring with experience.'],
+  ['Long-term potentiation','Long-term_potentiation','Lasting strengthening of a synapse after repeated use.'],
+  ['Hebbian theory','Hebbian_theory','"Cells that fire together wire together."'],
+  ['Cerebral cortex','Cerebral_cortex','The folded outer layer of the cerebrum.'],
+  ['Gyrus','Gyrus','A ridge on the cortex surface.'],
+  ['Sulcus','Sulcus_(neuroanatomy)','A groove between gyri.'],
+  ['Brodmann area','Brodmann_area','One of 52 cortical regions defined by cell layering.'],
+  ['Working memory','Working_memory','Holding and using information for a few seconds.'],
+  ['Blood–brain barrier','Blood%E2%80%93brain_barrier','A filter that keeps many substances in blood out of the brain.'],
+  ['EEG','Electroencephalography','Recording brain electrical activity from the scalp.'],
+  ['fMRI','Functional_magnetic_resonance_imaging','Imaging brain activity through changes in blood oxygen.'],
+  ['Hodgkin–Huxley model','Hodgkin%E2%80%93Huxley_model','Equations describing how ion channels produce spikes.'],
+  ['Temporal difference learning','Temporal_difference_learning','Learning predictions from the error between successive guesses.'],
+];
+window.NV = Object.assign(window.NV || {}, { REGIONS, TASKS, FACTS, GLOSSARY });
+})();
