@@ -106,3 +106,85 @@ function buildHemisphere(side, detail) {
   geo.setAttribute('color', new THREE.BufferAttribute(base.slice(), 3));
   return { geo, idx, lobe, area, lat, base, n, side };
 }
+
+function createBrain(container, labelsEl, { onHover, onSelect }) {
+  const mobile = matchMedia('(max-width: 820px)').matches || navigator.maxTouchPoints > 1;
+  const renderer = new THREE.WebGLRenderer({ antialias: !mobile, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.25 : 2));
+  container.appendChild(renderer.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#17141f');
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 50);
+  camera.position.set(3.6, 0.5, 0.2);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.minDistance = 1.6; controls.maxDistance = 8; controls.autoRotateSpeed = 1.2;
+
+  scene.add(new THREE.HemisphereLight('#fff4ea', '#3a2f48', 1.1));
+  const key = new THREE.DirectionalLight('#fff1e2', 2.2); key.position.set(3, 4, 4); scene.add(key);
+  const fill = new THREE.DirectionalLight('#b9b0ff', 0.8); fill.position.set(-4, 1, -2); scene.add(fill);
+  const rim = new THREE.DirectionalLight('#ffd9c4', 1.0); rim.position.set(0, 2, -5); scene.add(rim);
+  const camLight = new THREE.PointLight('#ffffff', 0.9, 0, 0); camera.add(camLight); scene.add(camera);
+
+  const root = new THREE.Group(); root.position.y = 0.12; scene.add(root);
+  const cortexMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.66, metalness: 0, side: THREE.DoubleSide });
+  const detail = mobile ? 44 : 60;
+  const hemis = [1, -1].map(side => {
+    const h = buildHemisphere(side, detail), group = new THREE.Group();
+    h.meshes = LOBES.map((_, li) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', h.geo.attributes.position); g.setAttribute('normal', h.geo.attributes.normal); g.setAttribute('color', h.geo.attributes.color);
+      const sub = [];
+      for (let t = 0; t < h.idx.length; t += 3) if (h.lobe[h.idx[t]] === li) sub.push(h.idx[t], h.idx[t + 1], h.idx[t + 2]);
+      g.setIndex(sub);
+      const m = new THREE.Mesh(g, cortexMat); m.userData = { hemi: h }; group.add(m); return m;
+    });
+    h.group = group; root.add(group); return h;
+  });
+
+  // cerebellum: ellipsoid with fine folia
+  const cg = new THREE.SphereGeometry(1, 160, 110), cp = cg.attributes.position;
+  for (let i = 0; i < cp.count; i++) {
+    let x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i);
+    const ang = Math.atan2(y + 0.4, z + 0.2), fol = Math.abs(Math.sin(ang * 26 + noise(x * 3, y * 3, z * 3) * 1.5));
+    const vermis = 1 - 0.18 * Math.exp(-((x / 0.12) ** 2)) * (y > -0.2 ? 1 : 0.3);
+    const r = (1 + 0.035 * Math.sqrt(fol)) * vermis;
+    cp.setXYZ(i, x * 0.55 * r, y * 0.24 * r * (y > 0 ? 0.9 : 1), z * 0.3 * r);
+  }
+  cg.computeVertexNormals();
+  const cereb = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ color: REG.cerebellum.color, roughness: 0.7, emissive: '#000000', side: THREE.DoubleSide }));
+  cereb.position.set(0, -0.44, -0.6); cereb.rotation.x = 0.25; cereb.userData.id = 'cerebellum'; root.add(cereb);
+  const stemCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.12, -0.08), new THREE.Vector3(0, -0.42, -0.2), new THREE.Vector3(0, -0.75, -0.3), new THREE.Vector3(0, -1.05, -0.34)]);
+  const sg = new THREE.TubeGeometry(stemCurve, 40, 0.12, 28, false), sp = sg.attributes.position;
+  for (let i = 0; i < sp.count; i++) { const y = sp.getY(i), k = 0.75 + 0.35 * clamp01((y + 1.05) / 0.8) + 0.2 * Math.exp(-(((y + 0.42) / 0.1) ** 2)); sp.setX(i, sp.getX(i) * k); sp.setZ(i, (sp.getZ(i) - stemCurve.getPointAt(clamp01((-0.12 - y) / 0.93)).z) * k + stemCurve.getPointAt(clamp01((-0.12 - y) / 0.93)).z); }
+  sg.computeVertexNormals();
+  const stem = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: REG.brainstem.color, roughness: 0.6, emissive: '#000000' }));
+  stem.userData.id = 'brainstem'; root.add(stem);
+
+  // deep structures
+  const deep = new THREE.Group(); deep.visible = false; root.add(deep);
+  const sph = new THREE.SphereGeometry(1, 32, 20);
+  const mk = (geo, id, p, s) => {
+    const col = REG[id].color, m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.45, roughness: 0.4 }));
+    m.position.set(...p); if (s) m.scale.set(...s); m.userData.id = id; deep.add(m); return m;
+  };
+  const tube = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(...q))), 48, r, 14, false);
+  for (const s of [1, -1]) {
+    mk(sph, 'thalamus', [s * 0.085, -0.03, -0.05], [0.075, 0.07, 0.12]);
+    mk(sph, 'amygdala', [s * 0.25, -0.34, 0.2], [0.055, 0.055, 0.06]);
+    mk(tube([[s * .27, -.37, .13], [s * .27, -.31, -.08], [s * .21, -.19, -.27], [s * .12, -.05, -.35]], 0.035), 'hippocampus', [0, 0, 0]);
+    mk(sph, 'basal-ganglia', [s * 0.22, -0.02, 0.1], [0.05, 0.1, 0.15]);
+    mk(tube([[s * .12, .03, .36], [s * .15, .14, .18], [s * .16, .13, -.06], [s * .18, .02, -.26], [s * .22, -.12, -.2]], 0.028), 'basal-ganglia', [0, 0, 0]);
+  }
+  mk(sph, 'hypothalamus', [0, -0.18, 0.08], [0.055, 0.05, 0.06]);
+  mk(tube([[0, -.03, .32], [0, .1, .38], [0, .18, .18], [0, .19, -.12], [0, .11, -.38], [0, -.02, -.33]], 0.035), 'corpus-callosum', [0, 0, 0], [4, 1, 1]);
+
+  // label anchors: centroid of each region on the left hemisphere
+  const anchors = {};
+  { const h = hemis[0], pa = h.geo.attributes.position.array, acc = {};
+    const add = (id, i) => { const a = acc[id] || (acc[id] = [0, 0, 0, 0]); a[0] += pa[i * 3]; a[1] += pa[i * 3 + 1]; a[2] += pa[i * 3 + 2]; a[3]++; };
+    for (let i = 0; i < h.n; i++) { if (h.lat[i] < 0.25) continue; if (h.area[i] < 0) add(LOBES[h.lobe[i]], i); else add(AREAS[h.area[i]], i); }
+    for (const id in acc) { const a = acc[id]; anchors[id] = new THREE.Vector3(a[0] / a[3] + 0.08, a[1] / a[3] + 0.12, a[2] / a[3]); }
+    anchors.cerebellum = new THREE.Vector3(0.45, -0.38, -0.66); anchors.brainstem = new THREE.Vector3(0.1, -0.75, -0.18);
+  }
+  const labelEls = {};
+  for (const id in anchors) { const s = document.createElement('span'); s.textContent = REG[id].name; labelsEl.appendChild(s); labelEls[id] = s; }
+  labelsEl.hidden = true;
