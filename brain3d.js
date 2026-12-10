@@ -188,3 +188,98 @@ function createBrain(container, labelsEl, { onHover, onSelect }) {
   const labelEls = {};
   for (const id in anchors) { const s = document.createElement('span'); s.textContent = REG[id].name; labelsEl.appendChild(s); labelEls[id] = s; }
   labelsEl.hidden = true;
+
+  // state
+  let hover = null, selected = null, act = null, explode = 0, deepOn = false, running = false, tween = null;
+  const glow = new THREE.Color('#4fd1c5'), amber = new THREE.Color('#f0a04b'), white = new THREE.Color('#ffffff');
+  const match = (h, i, id) => id && (LOBES[h.lobe[i]] === id || (h.area[i] >= 0 && AREAS[h.area[i]] === id));
+  function recolor() {
+    for (const h of hemis) {
+      const col = h.geo.attributes.color, a = col.array, b = h.base;
+      for (let i = 0; i < h.n; i++) {
+        let r = b[i * 3], g = b[i * 3 + 1], bl = b[i * 3 + 2];
+        if (selected && match(h, i, selected)) { r = lerp(r, amber.r, 0.5); g = lerp(g, amber.g, 0.5); bl = lerp(bl, amber.b, 0.5); }
+        if (hover && match(h, i, hover)) { r = lerp(r, white.r, 0.25); g = lerp(g, white.g, 0.25); bl = lerp(bl, white.b, 0.25); }
+        if (act) { const w = Math.max(act[LOBES[h.lobe[i]]] || 0, h.area[i] >= 0 ? act[AREAS[h.area[i]]] || 0 : 0) * 0.85;
+          if (w > 0) { r = lerp(r, glow.r, w); g = lerp(g, glow.g, w); bl = lerp(bl, glow.b, w); } }
+        a[i * 3] = r; a[i * 3 + 1] = g; a[i * 3 + 2] = bl;
+      }
+      col.needsUpdate = true;
+    }
+    for (const m of [cereb, stem, ...deep.children]) {
+      const id = m.userData.id, w = act ? act[id] || 0 : 0, isDeep = m.parent === deep;
+      const e = w > 0 ? glow : id === selected ? amber : id === hover ? white : REG[id].color;
+      m.material.emissive.set(e);
+      m.material.emissiveIntensity = isDeep ? 0.45 + w * 1.6 + (id === selected ? 0.6 : 0) + (id === hover ? 0.4 : 0) : (w > 0 ? w * 0.9 : id === selected ? 0.35 : id === hover ? 0.15 : 0);
+      if (isDeep && w > 0) m.material.emissive.set(REG[id].color);
+    }
+  }
+
+  function applyExplode() {
+    const e = explode * 0.5, dirs = [[0, 0.15, 1], [0, 0.8, -0.3], [0.7, -0.6, 0.1], [0, 0.1, -1]];
+    for (const h of hemis) {
+      h.group.position.x = h.side * e * 0.4;
+      h.meshes.forEach((m, i) => { const d = dirs[i]; m.position.set(h.side * d[0] * e, d[1] * e, d[2] * e); });
+    }
+    cereb.position.set(0, -0.44 - e * 0.6, -0.6 - e * 0.5); stem.position.y = -e * 0.9;
+  }
+  function setDeep(on) {
+    deepOn = on; deep.visible = on;
+    cortexMat.transparent = on; cortexMat.opacity = on ? 0.14 : 1; cortexMat.depthWrite = !on; cortexMat.needsUpdate = true;
+    for (const m of [cereb, stem]) { m.material.transparent = on; m.material.opacity = on ? 0.3 : 1; m.material.depthWrite = !on; m.material.needsUpdate = true; }
+  }
+
+  // picking
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  function pick(cx, cy) {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    if (deepOn) { const d = ray.intersectObjects(deep.children, false)[0]; if (d) return d.object.userData.id; }
+    const targets = [cereb, stem, ...hemis.filter(h => h.group.visible).flatMap(h => h.meshes)];
+    const hit = ray.intersectObjects(targets, false)[0];
+    if (!hit) return null;
+    if (hit.object.userData.id) return hit.object.userData.id;
+    const h = hit.object.userData.hemi, i = hit.face.a;
+    return h.area[i] >= 0 ? AREAS[h.area[i]] : LOBES[h.lobe[i]];
+  }
+  const el = renderer.domElement; let down = null, pending = null;
+  el.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons) pending = [e.clientX, e.clientY]; });
+  function doHover() {
+    if (!pending) return; const [x, y] = pending; pending = null;
+    const id = pick(x, y);
+    if (id !== hover) { hover = id; recolor(); el.style.cursor = id ? 'pointer' : 'grab'; }
+    onHover(id, x, y);
+  }
+  el.addEventListener('pointerleave', () => { pending = null; hover = null; recolor(); onHover(null); });
+  el.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  el.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+    const id = pick(e.clientX, e.clientY);
+    if (id) { if (e.pointerType !== 'mouse') { hover = id; onHover(id, e.clientX, e.clientY); } onSelect(id); }
+  });
+
+  const VIEWS = { lateral: [3.6, 0.5, 0.2], medial: [3.6, 0.3, 0.1], top: [0.01, 3.8, 0.35], front: [0.2, 0.4, 3.7], back: [0.2, 0.5, -3.7] };
+  function setView(v) {
+    const to = new THREE.Vector3(...VIEWS[v]);
+    tween = { from: camera.position.clone(), to, t0: performance.now(), tgt0: controls.target.clone() };
+  }
+
+  const tmp = new THREE.Vector3(), cdir = new THREE.Vector3();
+  function updateLabels() {
+    if (labelsEl.hidden) return;
+    const w = el.clientWidth, h = el.clientHeight;
+    camera.getWorldDirection(cdir);
+    for (const id in labelEls) {
+      const s = labelEls[id], a = anchors[id];
+      tmp.copy(a); tmp.x += hemis[0].group.position.x;
+      const lobe = REG[id].lobe || id, li = LOBES.indexOf(lobe);
+      if (li >= 0) tmp.add(hemis[0].meshes[li].position); else if (id === 'cerebellum') tmp.add(cereb.position).sub(new THREE.Vector3(0, -0.44, -0.6)); else tmp.y += stem.position.y;
+      tmp.y += root.position.y;
+      const nrmDot = (a.x) * -cdir.x + a.y * -cdir.y * 0.3 + a.z * -cdir.z * 0.3;
+      const visible = hemis[0].group.visible && nrmDot > 0.02;
+      tmp.project(camera);
+      s.style.display = visible && tmp.z < 1 ? '' : 'none';
+      s.style.left = ((tmp.x + 1) / 2) * w + 'px'; s.style.top = ((1 - tmp.y) / 2) * h + 'px';
+    }
+  }
