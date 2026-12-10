@@ -283,3 +283,36 @@ function createBrain(container, labelsEl, { onHover, onSelect }) {
       s.style.left = ((tmp.x + 1) / 2) * w + 'px'; s.style.top = ((1 - tmp.y) / 2) * h + 'px';
     }
   }
+
+  function resize() {
+    const w = container.clientWidth, h = container.clientHeight; if (!w || !h) return;
+    renderer.setSize(w, h); camera.aspect = w / h;
+    camera.fov = w < h ? 52 : 36; camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(container);
+  function frame(now) {
+    if (!running) return;
+    if (tween) {
+      const t = sstep((now - tween.t0) / 800), len = lerp(tween.from.length(), tween.to.length(), t);
+      camera.position.lerpVectors(tween.from, tween.to, t).setLength(len);
+      controls.target.lerpVectors(tween.tgt0, new THREE.Vector3(), t);
+      if (t >= 1) tween = null;
+    }
+    doHover(); controls.update(); renderer.render(scene, camera); updateLabels();
+    requestAnimationFrame(frame);
+  }
+  resize(); applyExplode();
+  return {
+    start() { if (!running) { running = true; resize(); requestAnimationFrame(frame); } },
+    stop() { running = false; },
+    setView,
+    setHemi(v) { hemis[0].group.visible = v !== 'right'; hemis[1].group.visible = v !== 'left'; },
+    setExplode(v) { explode = v; applyExplode(); },
+    setLabels(on) { labelsEl.hidden = !on; },
+    setDeep, setAutoRotate(on) { controls.autoRotate = on; },
+    select(id) { selected = id; recolor(); },
+    setActivity(a) { act = a; recolor(); },
+  };
+}
+window.NV.createBrain = createBrain;
+})();
