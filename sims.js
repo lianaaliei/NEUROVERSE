@@ -1,0 +1,109 @@
+// NEUROVERSE: neuron firing, spiking network and Hodgkin–Huxley simulations.
+(function () {
+const C = { bg: '#1b1824', line: '#2f2a3b', text: '#ece8f3', muted: '#a49fb3', amber: '#f0a04b', teal: '#4fd1c5', pink: '#e07aa8', yellow: '#ffd36e', cyan: '#7fe8ff' };
+const MONO = '12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+
+function fit(cv) {
+  const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+  const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+  if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+  const ctx = cv.getContext('2d'); ctx.setTransform(d, 0, 0, d, 0, 0);
+  return { ctx, w, h };
+}
+function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+const randn = () => Math.sqrt(-2 * Math.log(Math.random() + 1e-12)) * Math.cos(6.2832 * Math.random());
+
+// A loop that runs only while its view is visible.
+function loop(fn) {
+  let on = false, last = 0;
+  const f = t => { if (!on) return; fn(Math.min(50, t - (last || t)), t); last = t; requestAnimationFrame(f); };
+  return { start() { if (!on) { on = true; last = 0; requestAnimationFrame(f); } }, stop() { on = false; } };
+}
+
+// ---------------- Neuron view ----------------
+function initNeuron(cv, stepsEl, fireBtn) {
+  let L, st = null, tFire = -1e9, now = 0, off = null, lastStep = -1;
+  const steps = [...stepsEl.children];
+  function tree(x, y, ang, len, depth, r, out, w) {
+    const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
+    out.push([x, y, x2, y2, w]);
+    if (depth > 0) for (const s of [-1, 1]) tree(x2, y2, ang + s * (0.25 + r() * 0.45), len * (0.62 + r() * 0.18), depth - 1, r, out, w * 0.7);
+    return out;
+  }
+  function layout() {
+    const { w, h } = fit(cv), portrait = w < 820, H = portrait ? h * 0.56 : h, W = portrait ? w : w - 370;
+    const s = Math.min(W, H) / 600, r = rng(7);
+    const A = { x: W * 0.2, y: H * 0.5 }, B = { x: W * 0.84, y: H * 0.5 };
+    const dA = [], dB = [];
+    for (let k = 0; k < 6; k++) tree(A.x, A.y, Math.PI * (0.55 + k * 0.18) + r() * 0.2, 70 * s, 4, r, dA, 4 * s);
+    const tips = [];
+    for (let k = -1; k <= 1; k++) { const tx = W * 0.66, ty = B.y + k * 70 * s; dB.push([B.x, B.y, tx, ty, 4 * s]); tips.push({ x: tx, y: ty }); }
+    for (let k = 0; k < 4; k++) tree(B.x, B.y, -Math.PI * 0.35 + k * 0.23 * Math.PI, 55 * s, 3, r, dB, 3.5 * s);
+    const axon = []; const x0 = A.x + 14 * s, x1 = W * 0.56;
+    for (let i = 0; i <= 60; i++) { const t = i / 60; axon.push({ x: x0 + (x1 - x0) * t, y: A.y + Math.sin(t * 6) * 10 * s * (1 - t) }); }
+    const terms = tips.map(p => { const e = { x: p.x - 13 * s, y: p.y }, a = axon[60], pts = [];
+      for (let i = 0; i <= 20; i++) { const t = i / 20; pts.push({ x: a.x + (e.x - a.x) * t, y: a.y + (e.y - a.y) * (t * t * (3 - 2 * t)) }); } return pts; });
+    L = { w, h, W, H, s, A, B, dA, dB, tips, axon, terms };
+    // static glow layer
+    off = document.createElement('canvas'); off.width = cv.width; off.height = cv.height;
+    const o = off.getContext('2d'), d = cv.width / w; o.setTransform(d, 0, 0, d, 0, 0); o.globalCompositeOperation = 'lighter'; o.lineCap = 'round';
+    const strokeSet = (segs, col) => { for (const [a, al] of [[5, 0.05], [2.2, 0.12], [1, 0.8]]) { o.strokeStyle = col; o.globalAlpha = al; for (const g of segs) { o.lineWidth = g[4] * a; o.beginPath(); o.moveTo(g[0], g[1]); o.lineTo(g[2], g[3]); o.stroke(); } } };
+    strokeSet(dA, C.teal); strokeSet(dB, '#5fb8ff');
+    const path = (pts, col, wd) => { for (const [a, al] of [[5, 0.05], [2.2, 0.14], [1, 0.85]]) { o.strokeStyle = col; o.globalAlpha = al; o.lineWidth = wd * a; o.beginPath(); pts.forEach((p, i) => i ? o.lineTo(p.x, p.y) : o.moveTo(p.x, p.y)); o.stroke(); } };
+    path(axon, C.cyan, 3 * s); terms.forEach(t => path(t, C.cyan, 2 * s));
+    o.globalAlpha = 0.35; o.strokeStyle = '#d8f6ff';   // myelin sheaths
+    for (let i = 4; i < 56; i += 8) { o.lineWidth = 9 * s; o.beginPath(); o.moveTo(axon[i].x, axon[i].y); o.lineTo(axon[i + 6].x, axon[i + 6].y); o.stroke(); }
+    o.globalAlpha = 1;
+    terms.forEach(t => { const p = t[20]; glowDot(o, p.x, p.y, 8 * s, C.yellow, 0.8); });
+    glowDot(o, A.x, A.y, 22 * s, C.yellow, 1); glowDot(o, B.x, B.y, 18 * s, '#5fb8ff', 0.9);
+  }
+  function glowDot(o, x, y, r, col, a) {
+    const g = o.createRadialGradient(x, y, 0, x, y, r * 3);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.18, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+    o.globalAlpha = a; o.fillStyle = g; o.beginPath(); o.arc(x, y, r * 3, 0, 7); o.fill(); o.globalAlpha = 1;
+  }
+  const along = (pts, t) => { const f = Math.max(0, Math.min(1, t)) * (pts.length - 1), i = Math.floor(f), j = Math.min(i + 1, pts.length - 1), u = f - i; return { x: pts[i].x + (pts[j].x - pts[i].x) * u, y: pts[i].y + (pts[j].y - pts[i].y) * u }; };
+  function fire() { if (now - tFire > 4600) { tFire = now; st = Array.from({ length: 36 }, () => ({ k: Math.floor(Math.random() * 3), d: Math.random() * 0.5, j: (Math.random() - 0.5) })); } }
+  cv.addEventListener('click', fire); fireBtn.addEventListener('click', fire);
+  new ResizeObserver(() => off && layout()).observe(cv);
+  const lp = loop((dt, t) => {
+    now = t; if (!off) layout();
+    const { ctx, w, h } = fit(cv), { s, A, B, axon, terms, tips, dA } = L, e = (now - tFire) / 1000;
+    ctx.fillStyle = '#17141f'; ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(off, 0, 0, w, h);
+    ctx.globalCompositeOperation = 'lighter';
+    let step = -1;
+    if (e >= 0 && e < 4.6) {
+      step = e < 0.6 ? 0 : e < 1 ? 1 : e < 2.1 ? 2 : e < 2.5 ? 3 : e < 3.3 ? 4 : 5;
+      if (e < 0.7) for (let i = 0; i < dA.length; i += 3) { const g = dA[i], u = Math.min(1, e / 0.6); glowDot(ctx, g[2] + (A.x - g[2]) * u, g[3] + (A.y - g[3]) * u, 2.5 * s, C.teal, 0.6 * (1 - u * 0.5)); }
+      if (e > 0.4 && e < 1.4) glowDot(ctx, A.x, A.y, 30 * s, C.yellow, Math.sin(Math.PI * (e - 0.4)) * 0.9);
+      if (e > 0.9 && e < 2.2) { const u = (e - 0.9) / 1.0;
+        if (u <= 1) for (let k = 0; k < 6; k++) { const p = along(axon, u - k * 0.02); glowDot(ctx, p.x, p.y, (7 - k) * s, '#ffffff', 0.7 - k * 0.1); }
+        else terms.forEach(t => { const p = along(t, (u - 1) / 0.2); glowDot(ctx, p.x, p.y, 6 * s, '#ffffff', 0.8); }); }
+      if (e > 2.1 && e < 2.8) terms.forEach(t => glowDot(ctx, t[20].x, t[20].y, 12 * s, C.amber, Math.sin(Math.PI * (e - 2.1) / 0.7)));
+      if (e > 2.25 && e < 3.6) for (const q of st) { const u = (e - 2.25 - q.d * 0.6) / 0.7; if (u < 0 || u > 1.2) continue;
+        const a = terms[q.k][20], b = tips[q.k]; glowDot(ctx, a.x + (b.x - a.x) * Math.min(u, 1), a.y + q.j * 14 * s * Math.sin(Math.PI * Math.min(u, 1)), 1.6 * s, C.amber, u > 1 ? 1.2 - u : 0.9); }
+      if (e > 3.1 && e < 4.4) { const u = (e - 3.1) / 0.6; tips.forEach(p => glowDot(ctx, p.x + (B.x - p.x) * Math.min(1, u), p.y + (B.y - p.y) * Math.min(1, u), 3 * s, '#5fb8ff', 0.8));
+        if (u > 0.8) glowDot(ctx, B.x, B.y, 26 * s, '#5fb8ff', Math.max(0, Math.sin(Math.PI * (u - 0.8) / 1.4))); }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    drawInset(ctx, e, s);
+    ctx.font = MONO; ctx.fillStyle = C.muted;
+    ctx.fillText('NEURON A', A.x - 30 * s, A.y + 90 * s); ctx.fillText('NEURON B', B.x - 30 * s, B.y + 110 * s);
+    ctx.fillText(e > 0.9 && e < 2.1 ? 'membrane: +40 mV (spike)' : 'membrane: −70 mV (rest)', 16, 24);
+    if (step !== lastStep) { steps.forEach((li, i) => li.classList.toggle('on', i === step)); lastStep = step; }
+  });
+  function drawInset(ctx, e, s) {
+    const R = Math.max(60, 80 * s), cx = R + 16, cy = L.H - R - 16; if (L.H < 260) return;
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fillStyle = '#211d2b'; ctx.fill(); ctx.strokeStyle = C.line; ctx.stroke(); ctx.clip();
+    ctx.fillStyle = 'rgba(127,232,255,.18)'; ctx.beginPath(); ctx.ellipse(cx, cy - R * 0.55, R * 0.8, R * 0.42, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(95,184,255,.18)'; ctx.fillRect(cx - R, cy + R * 0.18, 2 * R, R);
+    ctx.fillStyle = C.teal; for (let i = -3; i <= 3; i++) ctx.fillRect(cx + i * R * 0.2 - 3, cy + R * 0.14, 6, 6);
+    const rel = e > 2.1 && e < 3.6;
+    for (let i = 0; i < 7; i++) { const vx = cx + (i - 3) * R * 0.18, vy = cy - R * 0.45 + (i % 2) * R * 0.15 + (rel ? Math.min(1, (e - 2.1) / 0.4) * R * 0.25 : 0);
+      ctx.strokeStyle = C.amber; ctx.beginPath(); ctx.arc(vx, vy, R * 0.07, 0, 7); ctx.stroke(); }
+    if (rel && st) { ctx.fillStyle = C.amber; for (const q of st) { const u = Math.max(0, Math.min(1, (e - 2.4 - q.d * 0.5) / 0.6)); ctx.beginPath(); ctx.arc(cx + q.j * R * 1.4, cy - R * 0.1 + u * R * 0.26, 2.2, 0, 7); ctx.fill(); } }
+    ctx.restore(); ctx.font = MONO; ctx.fillStyle = C.muted; ctx.fillText('SYNAPSE ×100,000', cx - R * 0.9, cy - R - 6);
+  }
+  return { start() { lp.start(); if (tFire < 0) setTimeout(fire, 400); }, stop: lp.stop };
+}
