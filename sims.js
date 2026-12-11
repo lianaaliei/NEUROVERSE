@@ -179,3 +179,46 @@ function initCircuits($) {
   const lp = loop(() => { if (!paused) for (let k = 0; k < 33; k++) step(); drawNet(); drawRaster(); hh.frame(); });
   return lp;
 }
+
+// ---------------- Hodgkin–Huxley ----------------
+function initHH($) {
+  const cv = $('#hhCv'), dt = 0.01;
+  let V = -65, m = 0.053, h = 0.596, nn = 0.317, t = 0, pulseU = -1, Iset = 0, buf = [], spikes = [];
+  const ex = (x, y) => Math.abs(x) < 1e-6 ? y : x / (1 - Math.exp(-x / y));
+  $('#hhI').addEventListener('input', e => { Iset = e.target.value / 10; $('#hhIOut').textContent = Iset.toFixed(1); });
+  $('#hhIOut').textContent = '0.0';
+  $('#hhPulse').onclick = () => { pulseU = t + 1; };
+  function sim(ms) {
+    for (let k = 0; k < ms / dt; k++) {
+      const an = 0.01 * ex(V + 55, 10), bn = 0.125 * Math.exp(-(V + 65) / 80), am = 0.1 * ex(V + 40, 10), bm = 4 * Math.exp(-(V + 65) / 18), ah = 0.07 * Math.exp(-(V + 65) / 20), bh = 1 / (1 + Math.exp(-(V + 35) / 10));
+      const I = Iset + (t < pulseU ? 40 : 0);
+      const Iion = 120 * m ** 3 * h * (V - 50) + 36 * nn ** 4 * (V + 77) + 0.3 * (V + 54.387);
+      const pv = V; V += dt * (I - Iion);
+      m += dt * (am * (1 - m) - bm * m); h += dt * (ah * (1 - h) - bh * h); nn += dt * (an * (1 - nn) - bn * nn);
+      if (pv < 0 && V >= 0) spikes.push(t);
+      t += dt; if (k % 10 === 0) buf.push([t, V, m, h, nn, I]);
+    }
+    while (buf.length && buf[0][0] < t - 100) buf.shift();
+    while (spikes.length && spikes[0] < t - 100) spikes.shift();
+  }
+  function frame() {
+    sim(0.5);
+    const { ctx, w, h: H } = fit(cv), gates = $('#hhGates').checked, top = 18, bot = gates ? H * 0.62 : H - 22;
+    const X = tt => ((tt - t + 100) / 100) * (w - 50) + 44, Y = v => top + ((50 - v) / 130) * (bot - top);
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, w, H); ctx.font = MONO;
+    for (const s of spikes) { ctx.fillStyle = 'rgba(164,159,179,.12)'; ctx.fillRect(X(s + 1), top, X(s + 8) - X(s + 1), bot - top); }
+    if (spikes.length) { const s = spikes[spikes.length - 1]; ctx.fillStyle = C.muted; ctx.fillText('refractory', X(s + 1) + 2, bot - 6); ctx.fillStyle = C.amber; ctx.fillText('spike', X(s) - 18, top + 10); }
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1; [40, 0, -40, -80].forEach(v => { ctx.beginPath(); ctx.moveTo(44, Y(v)); ctx.lineTo(w, Y(v)); ctx.stroke(); ctx.fillStyle = C.muted; ctx.fillText(v + '', 4, Y(v) + 4); });
+    ctx.setLineDash([3, 4]); ctx.strokeStyle = C.amber; ctx.beginPath(); ctx.moveTo(44, Y(-55)); ctx.lineTo(w, Y(-55)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = C.amber; ctx.fillText('threshold ≈ −55 mV', w - 140, Y(-55) - 5);
+    const line = (k, col, yf) => { ctx.strokeStyle = col; ctx.beginPath(); buf.forEach((b, i) => { const x = X(b[0]), y = yf(b[k]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); };
+    ctx.lineWidth = 2; line(1, C.teal, Y); ctx.lineWidth = 1.2;
+    if (gates) { const gy = g => H - 20 - g * (H - 30 - bot - 12);
+      line(2, C.amber, gy); line(3, C.pink, gy); line(4, '#8fb3ff', gy);
+      ctx.fillStyle = C.amber; ctx.fillText('m (Na open)', 48, bot + 22); ctx.fillStyle = C.pink; ctx.fillText('h (Na inactivation)', 150, bot + 22); ctx.fillStyle = '#8fb3ff'; ctx.fillText('n (K open)', 300, bot + 22); }
+    ctx.fillStyle = C.text; ctx.fillText('V = ' + V.toFixed(1) + ' mV', w - 120, 14); ctx.fillStyle = C.muted; ctx.fillText('mV · last 100 ms', 48, 12);
+  }
+  return { frame };
+}
+Object.assign(window.NV, { C, MONO, fit, rng, loop, initNeuron, initCircuits });
+})();
