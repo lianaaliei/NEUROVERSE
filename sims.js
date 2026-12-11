@@ -107,3 +107,75 @@ function initNeuron(cv, stepsEl, fireBtn) {
   }
   return { start() { lp.start(); if (tFire < 0) setTimeout(fire, 400); }, stop: lp.stop };
 }
+
+// ---------------- Spiking network (LIF) ----------------
+function initCircuits($) {
+  const net = $('#netCv'), ras = $('#rasterCv'), rate = $('#rateCv');
+  const P = { N: 80, E: 0.8, p: 0.1, I: 16, S: 8 }, dt = 0.5, tau = 20, EL = -65, VT = -50, VR = -65, REF = 2;
+  let n, v, isE, xy, out, last, stimU, spikes, bins, binAcc, t = 0, paused = false, edges = null;
+  function build() {
+    n = P.N; const r = rng(42 + n); v = new Float32Array(n).map(() => EL + Math.random() * 15);
+    isE = Array.from({ length: n }, (_, i) => i < Math.round(n * P.E));
+    xy = Array.from({ length: n }, (_, i) => { const a = i * 2.39996, rr = Math.sqrt((i + 0.5) / n) * 0.9; return [0.5 + rr * Math.cos(a) * 0.5, 0.5 + rr * Math.sin(a) * 0.5]; });
+    out = Array.from({ length: n }, (_, i) => { const o = []; for (let j = 0; j < n; j++) if (j !== i && r() < P.p) o.push(j); return o; });
+    last = new Float32Array(n).fill(-1e9); stimU = new Float32Array(n); spikes = []; bins = []; binAcc = 0; edges = null;
+  }
+  function step() {
+    const fired = [];
+    for (let i = 0; i < n; i++) {
+      if (t - last[i] < REF) continue;
+      const I = P.I + (t < stimU[i] ? 40 : 0);
+      v[i] += (dt / tau) * (-(v[i] - EL) + I) + P.S * Math.sqrt(dt / tau) * randn();
+      if (v[i] >= VT) { v[i] = VR; last[i] = t; fired.push(i); }
+    }
+    for (const i of fired) { const w = isE[i] ? 1.6 : -6.5; for (const j of out[i]) if (t - last[j] >= REF) v[j] += w; spikes.push([t, i]); }
+    binAcc += fired.length; t += dt;
+    if (Math.round(t / dt) % 20 === 0) { bins.push(binAcc / (n * 0.01)); binAcc = 0; if (bins.length > 200) bins.shift(); }
+  }
+  function drawNet() {
+    const { ctx, w, h } = fit(net), S = Math.min(w, h);
+    const X = i => (w - S) / 2 + xy[i][0] * S, Y = i => (h - S) / 2 + xy[i][1] * S;
+    if (!edges || edges.width !== net.width) {
+      edges = document.createElement('canvas'); edges.width = net.width; edges.height = net.height;
+      const o = edges.getContext('2d'), d = net.width / w; o.setTransform(d, 0, 0, d, 0, 0); o.lineWidth = 0.6;
+      for (let i = 0; i < n; i++) { o.strokeStyle = isE[i] ? 'rgba(79,209,197,.07)' : 'rgba(224,122,168,.09)'; for (const j of out[i]) { o.beginPath(); o.moveTo(X(i), Y(i)); o.lineTo(X(j), Y(j)); o.stroke(); } }
+    }
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, w, h); ctx.drawImage(edges, 0, 0, w, h);
+    for (let i = 0; i < n; i++) {
+      const f = Math.exp(-(t - last[i]) / 25), col = isE[i] ? C.teal : C.pink;
+      if (f > 0.05) { ctx.globalAlpha = f * 0.5; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(i), Y(i), 6 + f * 8, 0, 7); ctx.fill(); }
+      ctx.globalAlpha = 0.35 + 0.65 * Math.max(f, (v[i] - EL) / (VT - EL) * 0.5); ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(X(i), Y(i), isE[i] ? 4 : 4.5, 0, 7); ctx.fill();
+      if (t < stimU[i]) { ctx.globalAlpha = 1; ctx.strokeStyle = C.amber; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(i), Y(i), 9, 0, 7); ctx.stroke(); }
+    }
+    ctx.globalAlpha = 1;
+  }
+  function drawRaster() {
+    const { ctx, w, h } = fit(ras); ctx.fillStyle = C.bg; ctx.fillRect(0, 0, w, h);
+    while (spikes.length && spikes[0][0] < t - 1000) spikes.shift();
+    for (const [st, i] of spikes) { ctx.fillStyle = isE[i] ? C.teal : C.pink; ctx.fillRect(((st - t + 1000) / 1000) * w, (i / n) * (h - 4) + 2, 2, Math.max(1.5, h / n - 0.5)); }
+    const r = fit(rate), c2 = r.ctx; c2.fillStyle = C.bg; c2.fillRect(0, 0, r.w, r.h);
+    const mx = Math.max(20, ...bins); c2.strokeStyle = C.line; c2.beginPath(); c2.moveTo(0, r.h - 16); c2.lineTo(r.w, r.h - 16); c2.stroke();
+    c2.strokeStyle = C.amber; c2.lineWidth = 1.5; c2.beginPath();
+    bins.forEach((b, i) => { const x = (i / 199) * r.w, y = r.h - 16 - (b / mx) * (r.h - 30); i ? c2.lineTo(x, y) : c2.moveTo(x, y); }); c2.stroke();
+    c2.font = MONO; c2.fillStyle = C.muted; c2.fillText(mx.toFixed(0) + ' Hz', 6, 14); c2.fillText('−2 s', 6, r.h - 3); c2.fillText('now', r.w - 30, r.h - 3);
+    const avg = bins.slice(-20).reduce((a, b) => a + b, 0) / Math.max(1, Math.min(20, bins.length));
+    $('#rateOut').textContent = avg.toFixed(1) + ' Hz';
+  }
+  net.addEventListener('pointerdown', e => {
+    const r = net.getBoundingClientRect(), S = Math.min(r.width, r.height);
+    const px = (e.clientX - r.left - (r.width - S) / 2) / S, py = (e.clientY - r.top - (r.height - S) / 2) / S;
+    let best = -1, bd = 0.004; for (let i = 0; i < n; i++) { const d = (xy[i][0] - px) ** 2 + (xy[i][1] - py) ** 2; if (d < bd) { bd = d; best = i; } }
+    if (best >= 0) stimU[best] = t + 60;
+  });
+  const bind = (id, outId, key, f, fmt) => { const el = $(id), o = $(outId); const u = () => { P[key] = f(+el.value); o.textContent = fmt(P[key]); }; el.addEventListener('input', () => { u(); if (key === 'N' || key === 'E' || key === 'p') build(); }); u(); };
+  bind('#nN', '#nOut', 'N', x => x, x => x); bind('#nE', '#eOut', 'E', x => x / 100, x => Math.round(x * 100) + '%');
+  bind('#nP', '#pOut', 'p', x => x / 100, x => x.toFixed(2)); bind('#nI', '#iOut', 'I', x => x, x => x + ' mV');
+  bind('#nS', '#sOut', 'S', x => x, x => x + ' mV');
+  $('#netRebuild').onclick = build;
+  $('#netPause').onclick = e => { paused = !paused; e.target.textContent = paused ? 'Run' : 'Pause'; };
+  build();
+  const hh = initHH($);
+  const lp = loop(() => { if (!paused) for (let k = 0; k < 33; k++) step(); drawNet(); drawRaster(); hh.frame(); });
+  return lp;
+}
