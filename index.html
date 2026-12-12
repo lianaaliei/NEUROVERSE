@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NEUROVERSE Brain Lab — An Interactive Journey Into the Human Brain</title>
+<meta name="description" content="An interactive neuroscience lab: explore a 3D brain, fire a neuron, run spiking circuits, memory and learning models.">
+<meta name="theme-color" content="#17141f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2317141f'/%3E%3Cg stroke='%234fd1c5' stroke-width='3' stroke-linecap='round' fill='none'%3E%3Cpath d='M32 32 14 16M32 32 12 38M32 32 26 54M32 32l22 6M32 32l16-18'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='8' fill='%23f0a04b'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#brain" aria-label="NEUROVERSE home">
+    <svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><g stroke="#4fd1c5" stroke-width="3" stroke-linecap="round" fill="none"><path d="M32 32 14 16M20 21l-8 2M32 32 12 38M32 32 26 54M32 32l22 6M48 37l6 8M32 32l16-18"/></g><circle cx="32" cy="32" r="8" fill="#f0a04b"/><circle cx="32" cy="32" r="13" fill="none" stroke="#f0a04b" stroke-opacity=".35" stroke-width="2"/></svg>
+    <span>NEUROVERSE</span>
+  </a>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" data-view="brain">Brain</button>
+    <button role="tab" data-view="neuron">Neuron</button>
+    <button role="tab" data-view="circuits">Circuits</button>
+    <button role="tab" data-view="memory">Memory Lab</button>
+    <button role="tab" data-view="models">Models</button>
+    <button role="tab" data-view="learn">Learn</button>
+    <button role="tab" data-view="about">About</button>
+  </nav>
+</header>
+
+<main>
+  <!-- BRAIN -->
+  <section class="view" id="v-brain" data-view="brain">
+    <div id="stage" class="stage"></div>
+    <div id="tip" class="tip" hidden><span class="tip-dot"></span><span class="tip-text"></span></div>
+    <div id="labels" class="labels"></div>
+    <div class="toolbar" role="toolbar" aria-label="Brain view tools">
+      <div class="seg" id="views">
+        <button data-cam="lateral" class="on">Lateral</button><button data-cam="medial">Medial</button><button data-cam="top">Top</button><button data-cam="front">Front</button><button data-cam="back">Back</button>
+      </div>
+      <div class="seg" id="hemi">
+        <button data-hemi="left">Left</button><button data-hemi="both" class="on">Both</button><button data-hemi="right">Right</button>
+      </div>
+      <label class="ctl">Explode <input type="range" id="explode" min="0" max="100" value="0"></label>
+      <label class="tog"><input type="checkbox" id="showLabels"> Labels</label>
+      <label class="tog"><input type="checkbox" id="showDeep"> Deep structures</label>
+      <label class="tog"><input type="checkbox" id="autoRot"> Auto-rotate</label>
+    </div>
+    <button class="sheet-btn" id="openRegions">Regions</button>
+    <aside class="panel left" id="regionPanel" aria-label="Regions">
+      <div class="panel-h"><span class="lbl">Regions</span><button class="x" data-close="regionPanel" aria-label="Close">×</button></div>
+      <div id="regionList"></div>
+    </aside>
+    <aside class="panel right" id="detailPanel" aria-label="Region details">
+      <div class="panel-h"><span class="lbl">Region details</span><button class="x" data-close="detailPanel" aria-label="Close">×</button></div>
+      <div id="details"><p class="muted">Hover or tap the brain, or pick a region from the list.</p></div>
+    </aside>
+    <div class="replay">
+      <select id="task" aria-label="Task">
+        <option>Seeing</option><option>Hearing</option><option>Speaking</option><option>Moving hand</option><option>Remembering</option><option>Feeling fear</option>
+      </select>
+      <button class="btn amber" id="replayBtn">▶ Replay</button>
+      <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Timeline">
+      <span class="mono" id="scrubT">0.00 s</span>
+      <span class="muted small" id="taskNote"></span>
+    </div>
+  </section>
+
+  <!-- NEURON -->
+  <section class="view" id="v-neuron" data-view="neuron" hidden>
+    <canvas id="neuronCv" class="full"></canvas>
+    <aside class="panel right static" aria-label="How a neuron fires">
+      <div class="panel-h"><span class="lbl">Action potential</span></div>
+      <button class="btn amber wide" id="fireBtn">⚡ Fire neuron</button>
+      <p class="muted small">Or tap anywhere on the neuron.</p>
+      <ol class="steps" id="neuronSteps">
+        <li>Dendrites receive signals from other neurons.</li>
+        <li>The soma sums them. At the axon hillock the voltage crosses threshold (about −55 mV).</li>
+        <li>An action potential races down the axon, jumping between gaps in the myelin.</li>
+        <li>At the terminal, calcium entry makes vesicles fuse and release neurotransmitter.</li>
+        <li>Molecules cross the ~20 nm synaptic cleft and bind receptors.</li>
+        <li>The next neuron depolarises. If enough inputs add up, it fires too.</li>
+      </ol>
+    </aside>
+  </section>
+
+  <!-- CIRCUITS -->
+  <section class="view scroll" id="v-circuits" data-view="circuits" hidden>
+    <div class="wrap">
+      <h1>Spiking circuits</h1>
+      <p class="lead">A network of leaky integrate-and-fire neurons. Excitatory cells (teal) push their targets toward threshold; inhibitory cells (pink) pull them back. Tap a neuron to stimulate it.</p>
+      <div class="grid2">
+        <div class="card"><canvas id="netCv" class="cv sq"></canvas></div>
+        <div class="card ctrls">
+          <label>Neurons <b class="mono" id="nOut"></b><input type="range" id="nN" min="40" max="120" value="80"></label>
+          <label>Excitatory share <b class="mono" id="eOut"></b><input type="range" id="nE" min="50" max="95" value="80"></label>
+          <label>Connection probability <b class="mono" id="pOut"></b><input type="range" id="nP" min="2" max="30" value="10"></label>
+          <label>Input current <b class="mono" id="iOut"></b><input type="range" id="nI" min="0" max="30" value="16"></label>
+          <label>Noise <b class="mono" id="sOut"></b><input type="range" id="nS" min="0" max="30" value="8"></label>
+          <div class="row"><button class="btn" id="netRebuild">Rewire</button><button class="btn" id="netPause">Pause</button></div>
+          <div class="stat"><span class="lbl">Population rate</span><b class="mono" id="rateOut">0 Hz</b></div>
+        </div>
+      </div>
+      <div class="card"><span class="lbl">Raster · last 1 s</span><canvas id="rasterCv" class="cv wide"></canvas>
+      <span class="lbl">Firing rate · Hz per neuron</span><canvas id="rateCv" class="cv short"></canvas></div>
+      <div class="note"><b>The science.</b> Each model neuron leaks charge back toward rest (−65 mV) with a 20 ms time constant. When it reaches −50 mV it spikes, resets and stays silent for 2 ms. Balance between excitation and inhibition keeps real cortex from falling silent or exploding into seizure-like bursts; try lowering the excitatory share.</div>
