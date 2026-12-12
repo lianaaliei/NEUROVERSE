@@ -110,3 +110,72 @@ function initBrain() {
   $('#openRegions').onclick = () => { $('#detailPanel').classList.remove('open'); $('#regionPanel').classList.toggle('open'); };
   document.querySelectorAll('[data-close]').forEach(b => (b.onclick = () => $('#' + b.dataset.close).classList.remove('open')));
   buildRegionList();
+
+  // replay
+  const DUR = 5, scrub = $('#scrub'); let tau = 0, playing = false, last = 0;
+  const activity = t => { const seq = TASKS[$('#task').value].seq, a = {}; for (const [id, s, e] of seq) if (t > s && t < e) a[id] = Math.max(a[id] || 0, Math.sin(Math.PI * (t - s) / (e - s)) ** 0.7); return a; };
+  const apply = () => { scrub.value = Math.round(tau / DUR * 1000); $('#scrubT').textContent = tau.toFixed(2) + ' s'; brain.setActivity(tau > 0 && tau < DUR ? activity(tau) : null); };
+  const tick = now => { if (!playing) return; tau += (now - last) / 1000; last = now; if (tau >= DUR) { tau = DUR; playing = false; $('#replayBtn').textContent = '▶ Replay'; } apply(); if (playing) requestAnimationFrame(tick); };
+  const needsDeep = () => TASKS[$('#task').value].seq.some(([id]) => REG[id].group === 'Deep structures');
+  const onTask = () => { $('#taskNote').textContent = TASKS[$('#task').value].note; };
+  $('#task').onchange = () => { onTask(); tau = 0; apply(); };
+  onTask();
+  $('#replayBtn').onclick = () => {
+    if (playing) { playing = false; $('#replayBtn').textContent = '▶ Replay'; return; }
+    if (needsDeep() && !$('#showDeep').checked) { $('#showDeep').checked = true; brain.setDeep(true); }
+    if (tau >= DUR) tau = 0; playing = true; last = performance.now(); $('#replayBtn').textContent = '❚❚ Pause'; requestAnimationFrame(tick);
+  };
+  scrub.oninput = () => { playing = false; $('#replayBtn').textContent = '▶ Replay'; tau = scrub.value / 1000 * DUR; apply(); };
+}
+
+// ---------- learn ----------
+function initLearn() {
+  $('#facts').append(...FACTS.map(([n, t]) => h('div', { class: 'fact' }, h('b', {}, n), h('p', {}, t))));
+  const box = $('#gloss');
+  GLOSSARY.forEach(([term, title, def]) => {
+    const d = h('details', { 'data-q': (term + ' ' + def).toLowerCase() }, h('summary', {}, term, h('span', {}, '— ' + def)));
+    d.addEventListener('toggle', () => { if (d.open && !d.dataset.loaded) { d.dataset.loaded = 1; d.append(wikiBlock(title)); } });
+    box.append(d);
+  });
+  $('#glossQ').oninput = e => { const q = e.target.value.toLowerCase().trim(); box.querySelectorAll('details').forEach(d => (d.hidden = q && !d.dataset.q.includes(q))); };
+}
+
+// ---------- navigation ----------
+const sims = {}, inits = {
+  neuron: () => initNeuron($('#neuronCv'), $('#neuronSteps'), $('#fireBtn')),
+  circuits: () => initCircuits($), memory: () => initMemory($), models: () => initModels($),
+};
+function show(name) {
+  if (!document.querySelector(`.view[data-view="${name}"]`)) name = 'brain';
+  document.querySelectorAll('.view').forEach(v => (v.hidden = v.dataset.view !== name));
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.view === name));
+  document.querySelector(`.tabs button[data-view="${name}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  for (const k in sims) sims[k].stop();
+  if (name === 'brain') brain?.start(); else brain?.stop();
+  if (inits[name]) { sims[name] ||= inits[name](); sims[name].start(); }
+}
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) location.hash = b.dataset.view; });
+addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+function hasWebGL() {
+  try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch { return false; }
+}
+try { if (!hasWebGL()) throw new Error('no webgl'); initBrain(); } catch (err) {
+  if (!$('#regionList').children.length) buildRegionList();
+  document.querySelectorAll('.toolbar, .replay, #tip').forEach(e => (e.hidden = true));
+  $('#openRegions').onclick = () => { $('#detailPanel').classList.remove('open'); $('#regionPanel').classList.toggle('open'); };
+  document.querySelectorAll('[data-close]').forEach(b => (b.onclick = () => $('#' + b.dataset.close).classList.remove('open')));
+  $('#stage').append(h('p', { class: 'muted', style: 'padding:120px 24px;text-align:center' }, 'The 3D brain needs WebGL, which this browser has turned off. The other labs still work.'));
+}
+initLearn();
+show(location.hash.slice(1) || 'brain');
+setTimeout(() => { select('frontal', true); $('#detailPanel').classList.remove('open'); }, 50);
+setTimeout(prefetchAll, 1500);
+
+// offline support: new versions replace old automatically
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  const had = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
+}
+})();
