@@ -188,3 +188,43 @@
       <div class="note"><b>The science.</b> A temporal-difference (TD) model learns to predict reward. Its error signal, δ = reward + next prediction − current prediction, matches recordings of midbrain dopamine neurons (Schultz, 1997): first they fire at the reward, after learning they fire at the cue, and they dip when an expected reward is withheld.</div>
     </div>
   </section>
+
+  <!-- LEARN -->
+  <section class="view scroll" id="v-learn" data-view="learn" hidden>
+    <div class="wrap">
+      <h1>Brain facts</h1>
+      <div id="facts" class="cards"></div>
+      <h1>Glossary</h1>
+      <input id="glossQ" class="search" placeholder="Search terms" aria-label="Search glossary">
+      <div id="gloss" class="gloss"></div>
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section class="view scroll" id="v-about" data-view="about" hidden>
+    <div class="wrap prose">
+      <h1>About NEUROVERSE</h1>
+      <p>NEUROVERSE is a hands-on neuroscience lab that runs entirely in your browser. Every simulation is computed live on your device.</p>
+      <h2>Please note</h2>
+      <p>The 3D brain is a simplified, illustrative model built from mathematics. It is not anatomically exact, and region borders are approximate. Nothing here is medical advice.</p>
+      <h2>Live content</h2>
+      <p>Each time you open the app, region and glossary summaries are fetched from <a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA) and the newest papers from <a href="https://europepmc.org" target="_blank" rel="noopener">Europe PMC</a>. Results are cached on this device so the app still works offline.</p>
+      <h2>Credits</h2>
+      <p>3D rendering by <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> (MIT licence). Models after Hodgkin &amp; Huxley (1952), Hopfield (1982), Rosenblatt (1958), Ebbinghaus (1885) and Sutton &amp; Barto's temporal-difference learning.</p>
+      <h2>Privacy</h2>
+      <p>No accounts, no tracking, no cookies. Your digit-span score and review reminders are kept in local storage on this device only.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot"><span id="liveStatus">Live: Wikipedia &amp; Europe PMC · fetching…</span></footer>
+
+<script src="three.module.min.js"></script>
+<script src="OrbitControls.js"></script>
+<script src="data.js"></script>
+<script src="brain3d.js"></script>
+<script src="sims.js"></script>
+<script src="labs.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
