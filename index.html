@@ -103,3 +103,88 @@
       <div class="card"><span class="lbl">Raster · last 1 s</span><canvas id="rasterCv" class="cv wide"></canvas>
       <span class="lbl">Firing rate · Hz per neuron</span><canvas id="rateCv" class="cv short"></canvas></div>
       <div class="note"><b>The science.</b> Each model neuron leaks charge back toward rest (−65 mV) with a 20 ms time constant. When it reaches −50 mV it spikes, resets and stays silent for 2 ms. Balance between excitation and inhibition keeps real cortex from falling silent or exploding into seizure-like bursts; try lowering the excitatory share.</div>
+
+      <h2>Hodgkin–Huxley neuron</h2>
+      <p class="lead">The 1952 model of the squid giant axon: sodium channels open fast and drive the spike up; potassium channels open slowly and bring it back down.</p>
+      <div class="card">
+        <canvas id="hhCv" class="cv wide"></canvas>
+        <div class="row ctrls">
+          <label class="grow">Injected current <b class="mono" id="hhIOut"></b> µA/cm²<input type="range" id="hhI" min="0" max="200" value="0"></label>
+          <button class="btn amber" id="hhPulse">Pulse 1 ms</button>
+          <label class="tog"><input type="checkbox" id="hhGates" checked> Gates m, h, n</label>
+        </div>
+      </div>
+      <div class="note"><b>The science.</b> Below about 6–7 µA/cm² of steady current the membrane only bumps. Above it, spikes repeat. Right after each spike the sodium gates are inactivated (h is low): during this refractory period, a second pulse cannot trigger a spike.</div>
+    </div>
+  </section>
+
+  <!-- MEMORY -->
+  <section class="view scroll" id="v-memory" data-view="memory" hidden>
+    <div class="wrap">
+      <h1>Memory Lab</h1>
+      <h2>A · Hebbian learning</h2>
+      <div class="grid2">
+        <div class="card"><canvas id="hebbCv" class="cv sq"></canvas></div>
+        <div class="card ctrls">
+          <p>Food always makes the output neuron fire. The bell starts with a weak synapse. Pair them and watch it grow.</p>
+          <div class="row"><button class="btn amber" id="hebbPair">Bell + food</button><button class="btn" id="hebbBell">Bell alone</button><button class="btn" id="hebbLight">Light alone</button><button class="btn" id="hebbReset">Reset</button></div>
+          <p class="mono" id="hebbOut"></p>
+          <div class="note"><b>The science.</b> "Cells that fire together wire together." When a presynaptic cell helps fire a postsynaptic one, the synapse strengthens (long-term potentiation). Unused synapses slowly weaken.</div>
+        </div>
+      </div>
+      <h2>B · Hopfield associative memory</h2>
+      <div class="grid2">
+        <div class="card"><canvas id="hopCv" class="cv sq" aria-label="8 by 8 drawing grid"></canvas></div>
+        <div class="card ctrls">
+          <p>Draw on the grid, store up to 5 patterns, then corrupt one and let the network recall it.</p>
+          <div class="row"><button class="btn amber" id="hopStore">Store</button><button class="btn" id="hopNoise">Add noise</button><button class="btn" id="hopHalf">Erase half</button><button class="btn amber" id="hopRecall">Recall</button><button class="btn" id="hopClear">Clear grid</button><button class="btn" id="hopForget">Forget all</button></div>
+          <div id="hopStored" class="thumbs"></div>
+          <p class="mono small" id="hopOut"></p>
+          <div class="note"><b>The science.</b> Each stored pattern carves a valley into the network's energy landscape. A partial cue rolls downhill into the nearest valley: content-addressable memory, thought to resemble pattern completion in the hippocampus (area CA3).</div>
+        </div>
+      </div>
+      <h2>C · Forgetting curve &amp; spaced repetition</h2>
+      <div class="card">
+        <canvas id="ebbCv" class="cv wide" aria-label="Forgetting curve; tap to add a review"></canvas>
+        <div class="row ctrls"><button class="btn amber" id="ebbSugg">Suggested schedule</button><button class="btn" id="ebbClear">No reviews</button><span class="muted small">Tap the chart to add a review day.</span></div>
+        <div class="row ctrls"><input id="remTopic" placeholder="What are you learning?" maxlength="60"><button class="btn" id="remAdd">Plan reviews</button></div>
+        <ul id="remList" class="remlist"></ul>
+      </div>
+      <div class="note"><b>The science.</b> Ebbinghaus (1885) found memory drops fast at first, then levels off. Each well-timed review slows the next drop, which is why spacing beats cramming. Reminders are stored only on this device.</div>
+      <h2>D · Digit span</h2>
+      <div class="card center">
+        <div id="dsShow" class="digits mono">—</div>
+        <div class="row"><input id="dsIn" inputmode="numeric" autocomplete="off" placeholder="Type the digits" disabled><button class="btn amber" id="dsStart">Start</button><button class="btn" id="dsGo" disabled>Check</button></div>
+        <p class="mono" id="dsOut"></p>
+      </div>
+      <div class="note"><b>The science.</b> Working memory holds a few items for seconds. Most adults repeat about 7 digits forward (Miller's "7 ± 2"); without chunking, the true capacity may be closer to 4 items.</div>
+    </div>
+  </section>
+
+  <!-- MODELS -->
+  <section class="view scroll" id="v-models" data-view="models" hidden>
+    <div class="wrap">
+      <h1>Computational models</h1>
+      <h2>Perceptron</h2>
+      <div class="grid2">
+        <div class="card"><canvas id="percCv" class="cv sq" aria-label="Tap to add points"></canvas></div>
+        <div class="card ctrls">
+          <p>Tap to add points of the selected class. The perceptron nudges its line after every mistake.</p>
+          <div class="seg" id="percClass"><button data-c="1" class="on">Class A</button><button data-c="-1">Class B</button></div>
+          <label>Learning rate <b class="mono" id="lrOut"></b><input type="range" id="percLr" min="1" max="100" value="20"></label>
+          <div class="row"><button class="btn amber" id="percTrain">Train</button><button class="btn" id="percStep">One epoch</button><button class="btn" id="percRand">Random data</button><button class="btn" id="percReset">Clear</button></div>
+          <p class="mono" id="percOut"></p>
+          <div class="note"><b>The science.</b> Rosenblatt's perceptron (1958) is a single model neuron: a weighted sum and a threshold. It can learn any split a straight line can make, and nothing else, which is why layered networks are needed for harder problems.</div>
+        </div>
+      </div>
+      <h2>Dopamine &amp; reward prediction error</h2>
+      <div class="card">
+        <canvas id="tdCv" class="cv wide"></canvas>
+        <canvas id="tdHeat" class="cv short"></canvas>
+        <div class="row ctrls"><button class="btn amber" id="td1">Run trial</button><button class="btn" id="td20">Run 20</button><button class="btn" id="tdOmit">Omit reward next</button><button class="btn" id="tdReset">Reset</button>
+          <label class="grow">Learning rate <b class="mono" id="taOut"></b><input type="range" id="tdA" min="5" max="60" value="25"></label></div>
+        <p class="mono small" id="tdOut"></p>
+      </div>
+      <div class="note"><b>The science.</b> A temporal-difference (TD) model learns to predict reward. Its error signal, δ = reward + next prediction − current prediction, matches recordings of midbrain dopamine neurons (Schultz, 1997): first they fire at the reward, after learning they fire at the cue, and they dip when an expected reward is withheld.</div>
+    </div>
+  </section>
