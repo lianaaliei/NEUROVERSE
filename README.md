@@ -1,4 +1,4 @@
-# 🧠 NEUROVERSE
+# NEUROVERSE
 
 **Brain Lab: an interactive journey into the human brain.**
 
@@ -8,38 +8,38 @@ Explore a 3D brain, fire a neuron, watch spiking circuits come alive, and play w
 
 ---
 
-## 🧭 Sections
+## Sections
 
-### 🧠 Brain
+### Brain
 An interactive 3D brain with **21 regions**: the four lobes, cerebellum, brainstem, key cortical areas (prefrontal, motor, somatosensory, Broca's, Wernicke's, auditory, visual and more) and deep structures (hippocampus, amygdala, thalamus, hypothalamus, basal ganglia, corpus callosum).
 - Lateral, medial, top, front and back views; left, right or both hemispheres
 - Explode view, labels, deep structures and auto-rotate
 - Region details with a live Wikipedia summary and the latest research papers
 - **Brain in action:** see which regions light up when you see, hear, speak, move a hand, remember or feel fear
 
-### ⚡ Neuron
+### Neuron
 Fire a neuron and follow the signal step by step: dendrites, soma, axon hillock, the action potential jumping along the myelin, neurotransmitter release at the synapse, and the next neuron firing.
 
-### 🔗 Circuits
+### Circuits
 - **Spiking network:** leaky integrate-and-fire neurons, excitatory and inhibitory, with adjustable size, excitatory share, connectivity, input current and noise. Live raster plot and firing rates.
 - **Hodgkin–Huxley neuron:** the classic 1952 model with injected current, pulses and the m, h, n gating variables.
 
-### 💾 Memory Lab
+### Memory Lab
 - **Hebbian learning:** classical conditioning; pair the bell with food and watch the synapse grow.
 - **Hopfield associative memory:** draw patterns, store them, corrupt one and let the network recall it.
 - **Forgetting curve and spaced repetition:** plan review days on the Ebbinghaus curve, with reminders saved on your device.
 - **Digit span:** test your working memory.
 
-### 🤖 Models
+### Models
 - **Perceptron:** add points and watch a single model neuron learn to separate them.
 - **Dopamine and reward prediction error:** a temporal-difference model that reproduces how dopamine neurons respond to cues, rewards and missing rewards.
 
-### 📖 Learn
+### Learn
 Brain facts and a glossary of key terms, with live summaries.
 
 ---
 
-## ✨ Features
+## Features
 
 - **Real-time simulations** computed on your device
 - **Live content:** region and glossary summaries from Wikipedia and the newest papers from Europe PMC, cached for offline use
@@ -49,7 +49,7 @@ Brain facts and a glossary of key terms, with live summaries.
 
 ---
 
-## 🚀 Run it locally
+## Run it locally
 
 No build step and nothing to install.
 
@@ -62,7 +62,7 @@ Serving over HTTP is recommended so the 3D view, live content and offline mode w
 
 ---
 
-## 🌐 Deploy for free
+## Deploy for free
 
 The app is fully static, so any static host works.
 
@@ -75,7 +75,7 @@ The app is fully static, so any static host works.
 
 ---
 
-## 🗂 Project structure
+## Project structure
 
 ```
 index.html            layout and all views
@@ -95,7 +95,7 @@ sw.js                 service worker for offline use
 
 ---
 
-## 📚 Science and credits
+## Science and credits
 
 Models after Hodgkin & Huxley (1952), Hopfield (1982), Rosenblatt (1958), Ebbinghaus (1885), Schultz (1997) and Sutton & Barto's temporal-difference learning.
 
@@ -105,6 +105,6 @@ Models after Hodgkin & Huxley (1952), Hopfield (1982), Rosenblatt (1958), Ebbing
 
 ---
 
-## ⚠️ Note
+## Note
 
 The 3D brain is a simplified, illustrative model built from mathematics. It is not anatomically exact, and region borders are approximate. Nothing here is medical advice.
